@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng: Mạch Khuếch Đại Emitter Chung (EC) - Đã Tích Hợp AI TTS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Share+Tech+Mono&display=swap');
+
+        :root {
+            --primary: #3b82f6;
+            --bg-dark: #0f172a;
+            --panel-bg: #1e293b;
+            --text-main: #f8fafc;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --ch1-color: #fde047;
+            --ch2-color: #22d3ee;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden; 
+        }
+
+        .digital-font { font-family: 'Share Tech Mono', monospace; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        @keyframes flow-forward {
+            0% { stroke-dashoffset: 20; }
+            100% { stroke-dashoffset: 0; }
+        }
+        
+        .wire-dc { stroke-dasharray: 5, 5; animation: flow-forward 1s linear infinite; }
+        .wire-dc.paused { animation-play-state: paused; opacity: 0.2; }
+        
+        .wire-ac { stroke-dasharray: 4, 4; animation: flow-forward 0.5s linear infinite; }
+        .wire-ac.paused { animation-play-state: paused; opacity: 0.1; }
+
+        .q-active { filter: drop-shadow(0 0 5px var(--success)); }
+        .q-sat { filter: drop-shadow(0 0 8px var(--danger)); }
+        .q-cut { filter: grayscale(100%) opacity(50%); }
+
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; margin: 8px 0; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 14px; width: 14px; border-radius: 50%;
+            background: var(--primary); cursor: pointer; margin-top: -5px;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px; cursor: pointer; background: #475569; border-radius: 2px;
+        }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: flex; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        .osc-screen {
+            background: radial-gradient(circle, #022c22 0%, #064e3b 100%);
+            border: 4px solid #374151;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .vom-panel {
+            background: linear-gradient(180deg, #1f2937 0%, #111827 100%);
+            border: 2px solid #374151;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.5), 0 5px 15px -3px rgba(0,0,0,0.5);
+        }
+        .lcd-screen {
+            background-color: #9ca3af;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.3);
+            color: #111827;
+        }
+        .lcd-screen.active { background-color: #a3e635; color: #064e3b; }
+
+        .click-zone { cursor: pointer; transition: 0.2s; }
+        .click-zone:hover { stroke-width: 4; stroke: var(--primary); filter: drop-shadow(0 0 5px var(--primary)); }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+
+    <header class="bg-slate-900 border-b border-slate-700 p-3 flex justify-between items-center shadow-md z-20 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-600 to-teal-600 flex items-center justify-center text-xl shadow-lg shadow-blue-500/30">
+                <i class="fa-solid fa-wave-square"></i>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-teal-400">
+                    LAB ĐIỆN TỬ: MẠCH KHUẾCH ĐẠI EMITTER CHUNG (EC)
+                </h1>
+                <p class="text-xs text-slate-400">GVHD: Chuyên gia Thiết kế HTML5</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <button id="btn-tts" class="text-xs px-3 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded shadow transition flex items-center gap-2 border border-purple-400">
+                <i class="fa-solid fa-headset" id="tts-icon"></i>
+                <span id="tts-text">Nghe Hướng Dẫn (AI)</span>
+            </button>
+            <button id="btn-tutorial" class="text-xs px-3 py-2 bg-slate-700 hover:bg-slate-600 rounded shadow transition border border-slate-500">
+                <i class="fa-solid fa-book-open mr-1"></i> Hướng dẫn
+            </button>
+            <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded border border-slate-700">
+                <span class="text-xs font-bold text-slate-300"><i class="fa-solid fa-power-off mr-1"></i>MAIN PWR</span>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="main-power" class="sr-only peer" checked>
+                    <div class="w-9 h-5 bg-red-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <aside class="w-64 bg-slate-800 border-r border-slate-700 flex flex-col shrink-0 z-10">
+            <div class="p-3 border-b border-slate-700 text-xs font-bold text-slate-400 uppercase tracking-wider">
+                Lộ trình thực hành
+            </div>
+            <nav class="flex-1 overflow-y-auto py-2">
+                <button class="tab-btn active w-full text-left px-5 py-3 text-sm border-l-4 border-blue-500 bg-slate-700/50 transition flex items-center" data-target="tab-diagram">
+                    <span class="w-6 text-center mr-2 text-blue-400"><i class="fa-solid fa-sitemap"></i></span>
+                    1. Sơ đồ & Nhận biết
+                </button>
+                <button class="tab-btn w-full text-left px-5 py-3 text-sm border-l-4 border-transparent hover:bg-slate-700/50 transition flex items-center" data-target="tab-dc">
+                    <span class="w-6 text-center mr-2 text-amber-400"><i class="fa-solid fa-sliders"></i></span>
+                    2. Phân cực DC (Q-point)
+                </button>
+                <button class="tab-btn w-full text-left px-5 py-3 text-sm border-l-4 border-transparent hover:bg-slate-700/50 transition flex items-center" data-target="tab-ac">
+                    <span class="w-6 text-center mr-2 text-emerald-400"><i class="fa-solid fa-wave-square"></i></span>
+                    3. Khuếch đại AC & Tụ CE
+                </button>
+                <button class="tab-btn w-full text-left px-5 py-3 text-sm border-l-4 border-transparent hover:bg-slate-700/50 transition flex items-center" data-target="tab-faults">
+                    <span class="w-6 text-center mr-2 text-purple-400"><i class="fa-solid fa-wrench"></i></span>
+                    4. Lỗi & Thực hành ảo
+                </button>
+                <button class="tab-btn w-full text-left px-5 py-3 text-sm border-l-4 border-transparent hover:bg-slate-700/50 transition flex items-center" data-target="tab-quiz">
+                    <span class="w-6 text-center mr-2 text-pink-400"><i class="fa-solid fa-clipboard-check"></i></span>
+                    5. Bài kiểm tra
+                </button>
+            </nav>
+            
+            <div class="p-2 border-t border-slate-700 bg-slate-900">
+                <div class="vom-panel rounded-lg p-3">
+                    <h3 class="text-center text-xs font-bold text-slate-400 mb-2 tracking-widest"><i class="fa-solid fa-tachometer-alt mr-1"></i> MULTIMETER</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-slate-800 rounded p-1 border border-slate-600">
+                            <div class="text-[9px] text-blue-400 font-bold mb-0.5">VB (V)</div>
+                            <div class="lcd-screen active rounded digital-font text-right px-1 text-base" id="vom-vb">0.00</div>
+                        </div>
+                        <div class="bg-slate-800 rounded p-1 border border-slate-600">
+                            <div class="text-[9px] text-amber-400 font-bold mb-0.5">VC (V)</div>
+                            <div class="lcd-screen active rounded digital-font text-right px-1 text-base" id="vom-vc">0.00</div>
+                        </div>
+                        <div class="bg-slate-800 rounded p-1 border border-slate-600">
+                            <div class="text-[9px] text-emerald-400 font-bold mb-0.5">VE (V)</div>
+                            <div class="lcd-screen active rounded digital-font text-right px-1 text-base" id="vom-ve">0.00</div>
+                        </div>
+                        <div class="bg-slate-800 rounded p-1 border border-slate-600">
+                            <div class="text-[9px] text-purple-400 font-bold mb-0.5">VCE (V)</div>
+                            <div class="lcd-screen active rounded digital-font text-right px-1 text-base" id="vom-vce">0.00</div>
+                        </div>
+                        <div class="bg-slate-800 rounded p-1.5 border border-slate-600 col-span-2">
+                            <div class="text-[10px] text-red-400 font-bold mb-0.5">Dòng IC (mA)</div>
+                            <div class="lcd-screen active rounded digital-font text-right px-1 text-lg font-bold" id="vom-ic">0.00</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 bg-slate-900 p-4 overflow-y-auto relative" id="main-content">
+            
+            <!-- TAB 1: Sơ đồ & Nhận biết -->
+            <div id="tab-diagram" class="tab-content active flex-col gap-4 h-full">
+                <div class="flex flex-col lg:flex-row gap-4 h-full">
+                    <div class="lg:w-2/3 bg-slate-800 rounded-xl border border-slate-700 p-4 shadow-lg flex flex-col relative h-full">
+                        <h2 class="text-lg font-bold text-blue-400 mb-2 shrink-0"><i class="fa-solid fa-sitemap mr-2"></i>Sơ đồ nguyên lý mạch EC</h2>
+                        <p class="text-xs text-slate-400 mb-4 shrink-0">Click vào cực B, C, E của Transistor để xem chú thích.</p>
+                        
+                        <div class="flex-1 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-slate-900 rounded-lg border-2 border-slate-600 flex items-center justify-center relative overflow-hidden p-4">
+                            
+                            <svg width="100%" height="100%" viewBox="0 0 500 400" preserveAspectRatio="xMidYMid meet">
+                                <!-- VCC & GND lines -->
+                                <line x1="200" y1="40" x2="350" y2="40" stroke="#ef4444" stroke-width="4"/>
+                                <text x="275" y="30" fill="#ef4444" font-weight="bold" text-anchor="middle">+VCC</text>
+                                
+                                <line x1="50" y1="360" x2="450" y2="360" stroke="#3b82f6" stroke-width="4"/>
+                                <text x="250" y="380" fill="#3b82f6" font-weight="bold" text-anchor="middle">GND</text>
+
+                                <!-- AC Input (Vin) -->
+                                <circle cx="50" cy="200" r="15" stroke="#fde047" stroke-width="2" fill="none"/>
+                                <path d="M 40 200 Q 45 190 50 200 T 60 200" stroke="#fde047" fill="none" stroke-width="2"/>
+                                <text x="50" y="175" fill="#fde047" font-size="12" text-anchor="middle" font-weight="bold">Vin (AC)</text>
+                                <line x1="65" y1="200" x2="110" y2="200" stroke="#94a3b8" stroke-width="3"/>
+                                
+                                <!-- C1 -->
+                                <line x1="110" y1="185" x2="110" y2="215" stroke="#22d3ee" stroke-width="4"/>
+                                <line x1="120" y1="185" x2="120" y2="215" stroke="#22d3ee" stroke-width="4"/>
+                                <text x="115" y="175" fill="#22d3ee" font-size="12" text-anchor="middle">C1</text>
+                                <line x1="120" y1="200" x2="200" y2="200" stroke="#94a3b8" stroke-width="3"/>
+                                <line id="anim-ac-in" x1="65" y1="200" x2="200" y2="200" stroke="#fde047" stroke-width="3" class="wire-ac hidden"/>
+
+                                <!-- Voltage Divider (R1, R2) -->
+                                <line x1="200" y1="40" x2="200" y2="100" stroke="#94a3b8" stroke-width="3"/>
+                                <rect x="192" y="100" width="16" height="40" fill="#3b82f6" stroke="#000" stroke-width="1"/>
+                                <text x="175" y="125" fill="#3b82f6" font-size="12" font-weight="bold">R1</text>
+                                <line x1="200" y1="140" x2="200" y2="200" stroke="#94a3b8" stroke-width="3"/>
+                                
+                                <line x1="200" y1="200" x2="200" y2="260" stroke="#94a3b8" stroke-width="3"/>
+                                <rect x="192" y="260" width="16" height="40" fill="#3b82f6" stroke="#000" stroke-width="1"/>
+                                <text x="175" y="285" fill="#3b82f6" font-size="12" font-weight="bold">R2</text>
+                                <line x1="200" y1="300" x2="200" y2="360" stroke="#94a3b8" stroke-width="3"/>
+
+                                <!-- Base Wire -->
+                                <line x1="200" y1="200" x2="250" y2="200" stroke="#94a3b8" stroke-width="3"/>
+                                <circle cx="200" cy="200" r="4" fill="#94a3b8"/>
+                                <line id="anim-ib" x1="200" y1="200" x2="250" y2="200" stroke="#ef4444" stroke-width="3" class="wire-dc"/>
+
+                                <!-- RC -->
+                                <line x1="300" y1="40" x2="300" y2="80" stroke="#94a3b8" stroke-width="3"/>
+                                <rect x="292" y="80" width="16" height="40" fill="#f59e0b" stroke="#000" stroke-width="1"/>
+                                <text x="325" y="105" fill="#f59e0b" font-size="12" font-weight="bold">RC</text>
+                                <line x1="300" y1="120" x2="300" y2="160" stroke="#94a3b8" stroke-width="3"/>
+                                <line id="anim-ic" x1="300" y1="40" x2="300" y2="160" stroke="#ef4444" stroke-width="3" class="wire-dc"/>
+
+                                <!-- Transistor Q1 NPN -->
+                                <g id="svg-q1" class="q-active transition-all">
+                                    <circle cx="280" cy="200" r="45" stroke="#94a3b8" stroke-width="2" fill="#1e293b"/>
+                                    <line x1="250" y1="200" x2="265" y2="200" stroke="#e2e8f0" stroke-width="3"/> <!-- Base -->
+                                    <line x1="265" y1="175" x2="265" y2="225" stroke="#e2e8f0" stroke-width="4"/>
+                                    <line x1="265" y1="185" x2="300" y2="160" stroke="#e2e8f0" stroke-width="3"/> <!-- C -->
+                                    <line x1="265" y1="215" x2="300" y2="240" stroke="#e2e8f0" stroke-width="3"/> <!-- E -->
+                                    <polygon points="290,237 302,243 296,230" fill="#e2e8f0" /> <!-- Arrow -->
+                                </g>
+
+                                <!-- Interactive Click Zones for B, C, E -->
+                                <circle cx="250" cy="200" r="15" fill="transparent" class="click-zone" stroke="#3b82f6" stroke-width="0" onclick="showInfo('B')"/>
+                                <text x="235" y="195" fill="#94a3b8" font-size="12" font-weight="bold">B</text>
+                                
+                                <circle cx="300" cy="160" r="15" fill="transparent" class="click-zone" stroke="#f59e0b" stroke-width="0" onclick="showInfo('C')"/>
+                                <text x="315" y="155" fill="#94a3b8" font-size="12" font-weight="bold">C</text>
+
+                                <circle cx="300" cy="240" r="15" fill="transparent" class="click-zone" stroke="#10b981" stroke-width="0" onclick="showInfo('E')"/>
+                                <text x="315" y="250" fill="#94a3b8" font-size="12" font-weight="bold">E</text>
+
+                                <!-- RE -->
+                                <line x1="300" y1="240" x2="300" y2="270" stroke="#94a3b8" stroke-width="3"/>
+                                <circle cx="300" cy="270" r="4" fill="#94a3b8"/>
+                                <rect x="292" y="270" width="16" height="40" fill="#10b981" stroke="#000" stroke-width="1"/>
+                                <text x="270" y="295" fill="#10b981" font-size="12" font-weight="bold">RE</text>
+                                <line x1="300" y1="310" x2="300" y2="360" stroke="#94a3b8" stroke-width="3"/>
+                                <line id="anim-ie" x1="300" y1="240" x2="300" y2="360" stroke="#ef4444" stroke-width="3" class="wire-dc"/>
+
+                                <!-- CE (Bypass Capacitor) -->
+                                <g id="svg-ce-group">
+                                    <line x1="300" y1="270" x2="350" y2="270" stroke="#94a3b8" stroke-width="3"/>
+                                    <line x1="350" y1="270" x2="350" y2="285" stroke="#94a3b8" stroke-width="3"/>
+                                    <line x1="335" y1="285" x2="365" y2="285" stroke="#22d3ee" stroke-width="4"/>
+                                    <line x1="335" y1="295" x2="365" y2="295" stroke="#22d3ee" stroke-width="4"/>
+                                    <line x1="350" y1="295" x2="350" y2="360" stroke="#94a3b8" stroke-width="3"/>
+                                    <text x="375" y="295" fill="#22d3ee" font-size="12" font-weight="bold">CE</text>
+                                    <line id="anim-ac-bypass" x1="300" y1="270" x2="350" y2="360" stroke="#fde047" stroke-width="3" class="wire-ac hidden" stroke-dasharray="2 4"/>
+                                </g>
+                                <line id="svg-ce-cross" x1="330" y1="275" x2="370" y2="305" stroke="#ef4444" stroke-width="4" class="hidden"/>
+
+                                <!-- C2 & Vout -->
+                                <line x1="300" y1="160" x2="360" y2="160" stroke="#94a3b8" stroke-width="3"/>
+                                <circle cx="300" cy="160" r="4" fill="#94a3b8"/>
+                                <line x1="360" y1="145" x2="360" y2="175" stroke="#22d3ee" stroke-width="4"/>
+                                <line x1="370" y1="145" x2="370" y2="175" stroke="#22d3ee" stroke-width="4"/>
+                                <text x="365" y="135" fill="#22d3ee" font-size="12" text-anchor="middle">C2</text>
+                                <line x1="370" y1="160" x2="430" y2="160" stroke="#94a3b8" stroke-width="3"/>
+                                <text x="455" y="165" fill="#22d3ee" font-size="12" font-weight="bold" text-anchor="middle">Vout (AC)</text>
+                                <line id="anim-ac-out" x1="300" y1="160" x2="430" y2="160" stroke="#22d3ee" stroke-width="3" class="wire-ac hidden"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="lg:w-1/3 flex flex-col gap-4">
+                        <div class="bg-slate-800 rounded-xl border border-slate-700 p-4 shadow-lg flex-1">
+                            <h3 class="text-sm font-bold text-white mb-2 border-b border-slate-600 pb-2">Thông tin linh kiện</h3>
+                            <div id="info-box" class="text-sm text-slate-300 leading-relaxed">
+                                <p class="mb-2 italic text-slate-400">Hãy click vào các chân B, C, E của Transistor trên sơ đồ để xem vai trò của chúng.</p>
+                                <ul class="list-disc pl-4 space-y-1">
+                                    <li><span class="text-blue-400 font-bold">R1, R2:</span> Cầu phân áp, tạo điện áp chuẩn cho Base.</li>
+                                    <li><span class="text-amber-400 font-bold">RC:</span> Điện trở tải Collector, tạo sụt áp để lấy Vout.</li>
+                                    <li><span class="text-emerald-400 font-bold">RE:</span> Ổn định nhiệt, chống trôi điểm Q.</li>
+                                    <li><span class="text-cyan-400 font-bold">C1, C2:</span> Tụ nối tầng, ngăn dòng DC, chỉ cho tín hiệu AC đi qua.</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="bg-slate-900 rounded-xl border border-slate-700 p-4 shadow-lg text-center">
+                            <h3 id="sys-status" class="text-xl font-bold text-emerald-400 mb-1">KHUẾCH ĐẠI</h3>
+                            <p class="text-xs text-slate-400">Trạng thái hiện tại của BJT</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: Phân cực DC -->
+            <div id="tab-dc" class="tab-content flex-col gap-4 h-full">
+                <div class="flex flex-col lg:flex-row gap-4 h-full">
+                    <div class="lg:w-1/2 bg-slate-800 rounded-xl border border-slate-700 p-4 shadow-lg flex flex-col">
+                        <h2 class="text-lg font-bold text-amber-400 mb-4"><i class="fa-solid fa-sliders mr-2"></i>Thông số mạch điện (DC)</h2>
+                        <div class="space-y-4 overflow-y-auto pr-2 flex-1">
+                            <div>
+                                <div class="flex justify-between mb-1"><label class="text-xs text-red-300 font-bold">Nguồn VCC: <span class="text-white" id="lbl-vcc">12 V</span></label></div>
+                                <input type="range" id="sl-vcc" min="5" max="24" step="1" value="12">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1"><label class="text-xs text-blue-300 font-bold">Điện trở R1: <span class="text-white" id="lbl-r1">47 kΩ</span></label></div>
+                                <input type="range" id="sl-r1" min="10" max="200" step="1" value="47">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1"><label class="text-xs text-blue-300 font-bold">Điện trở R2: <span class="text-white" id="lbl-r2">10 kΩ</span></label></div>
+                                <input type="range" id="sl-r2" min="1" max="50" step="1" value="10">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1"><label class="text-xs text-amber-300 font-bold">Điện trở RC: <span class="text-white" id="lbl-rc">2.2 kΩ</span></label></div>
+                                <input type="range" id="sl-rc" min="0.1" max="10" step="0.1" value="2.2">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1"><label class="text-xs text-emerald-300 font-bold">Điện trở RE: <span class="text-white" id="lbl-re">1 kΩ</span></label></div>
+                                <input type="range" id="sl-re" min="0.1" max="5" step="0.1" value="1.0">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1"><label class="text-xs text-slate-300 font-bold">Hệ số KĐ Dòng (β): <span class="text-white" id="lbl-beta">100</span></label></div>
+                                <input type="range" id="sl-beta" min="50" max="300" step="10" value="100">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:w-1/2 bg-slate-800 rounded-xl border border-slate-700 p-4 shadow-lg flex flex-col">
+                        <h2 class="text-lg font-bold text-amber-400 mb-4"><i class="fa-solid fa-calculator mr-2"></i>Tính toán điểm Q</h2>
+                        <div class="bg-slate-900 p-4 rounded-lg font-mono text-sm space-y-3 text-slate-300 border border-slate-600 flex-1">
+                            <div class="flex justify-between border-b border-slate-700 pb-2">
+                                <span>1. Điện áp Thevenin ($V_{TH}$):</span>
+                                <span class="font-bold text-white" id="math-vth">2.11 V</span>
+                            </div>
+                            <div class="flex justify-between border-b border-slate-700 pb-2">
+                                <span>2. Trở kháng Thevenin ($R_{TH}$):</span>
+                                <span class="font-bold text-white" id="math-rth">8.25 kΩ</span>
+                            </div>
+                            <div class="flex justify-between border-b border-slate-700 pb-2">
+                                <span>3. Dòng tĩnh Base ($I_B$):</span>
+                                <span class="font-bold text-amber-400" id="math-ib">12.9 μA</span>
+                            </div>
+                            <div class="flex justify-between border-b border-slate-700 pb-2">
+                                <span>4. Dòng tĩnh Collector ($I_C$):</span>
+                                <span class="font-bold text-red-400" id="math-ic">1.29 mA</span>
+                            </div>
+                            <div class="flex justify-between pt-2">
+                                <span>5. Điện áp $V_{CE}$ tĩnh:</span>
+                                <span class="font-bold text-purple-400" id="math-vce">7.86 V</span>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-3 italic">Công thức tính chính xác dùng định lý Thevenin tại ngõ vào Base.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: AC -->
+            <div id="tab-ac" class="tab-content flex-col h-full gap-4">
+                <div class="bg-slate-800 rounded-xl border border-slate-700 p-4 shadow-lg flex-1 flex flex-col relative">
+                    <div class="flex justify-between items-center mb-2 shrink-0">
+                        <h2 class="text-lg font-bold text-emerald-400"><i class="fa-solid fa-desktop mr-2"></i>Máy hiện sóng (Oscilloscope)</h2>
+                        <div class="flex gap-2">
+                            <button id="btn-play-ac" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 rounded text-xs font-bold text-white transition"><i class="fa-solid fa-play mr-1"></i>Bật AC</button>
+                            <label class="flex items-center gap-2 px-3 py-1 bg-slate-700 rounded text-xs cursor-pointer border border-slate-600">
+                                <input type="checkbox" id="chk-ce" class="w-3 h-3 accent-cyan-500" checked>
+                                <span class="text-cyan-400 font-bold">Bật tụ CE</span>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="flex gap-4 mb-2 shrink-0 bg-slate-900 p-2 rounded border border-slate-700">
+                        <div class="flex-1">
+                            <label class="text-[10px] text-yellow-400 font-bold">Biên độ Vin (<span id="lbl-vin">20</span> mV)</label>
+                            <input type="range" id="sl-vin" min="1" max="100" step="1" value="20" class="accent-yellow-400">
+                        </div>
+                        <div class="flex-1">
+                            <label class="text-[10px] text-slate-400 font-bold">Tần số (<span id="lbl-freq">1</span> kHz)</label>
+                            <input type="range" id="sl-freq" min="0.5" max="5" step="0.5" value="1">
+                        </div>
+                        <div class="w-32 text-right">
+                            <div class="text-[10px] text-slate-400 mb-1">Độ lợi AC (Av)</div>
+                            <div class="font-mono font-bold text-cyan-400 text-lg" id="math-av">-113 x</div>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 osc-screen rounded-lg relative overflow-hidden flex items-center justify-center p-2">
+                        <canvas id="osc-canvas" class="w-full h-full bg-transparent"></canvas>
+                        
+                        <div class="absolute top-2 left-2 flex gap-4 text-[10px] font-mono">
+                            <div class="text-yellow-400 drop-shadow">CH1: Vin (vào)</div>
+                            <div class="text-cyan-400 drop-shadow">CH2: Vout (ra) - Đảo pha 180°</div>
+                        </div>
+                        <div id="osc-alert" class="absolute inset-0 flex items-center justify-center bg-black/60 hidden">
+                            <span class="text-red-500 font-bold text-2xl border-4 border-red-500 p-2 rounded-lg animate-pulse uppercase">Tín Hiệu Bị Méo (Clipping)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: Lỗi & Thực hành ảo -->
+            <div id="tab-faults" class="tab-content flex-col gap-4 h-full">
+                <div class="flex flex-col lg:flex-row gap-4 h-full">
+                    <div class="lg:w-1/2 bg-slate-800 rounded-xl border border-slate-700 p-6 shadow-lg flex flex-col">
+                        <h2 class="text-lg font-bold text-purple-400 mb-4"><i class="fa-solid fa-wrench mr-2"></i>Mô đun Lỗi & Thực hành</h2>
+                        <p class="text-xs text-slate-400 mb-4">Click để giả lập các hư hỏng thường gặp trên thực tế và quan sát sự thay đổi trên VOM / Máy hiện sóng.</p>
+                        
+                        <div class="space-y-3">
+                            <button onclick="triggerFault('r1_open')" class="w-full text-left p-3 bg-slate-700 hover:bg-slate-600 rounded border border-slate-600 transition flex justify-between items-center group">
+                                <div>
+                                    <div class="font-bold text-white text-sm">Lỗi 1: Đứt điện trở R1</div>
+                                    <div class="text-[10px] text-slate-400 mt-1">Transistor mất phân cực Base.</div>
+                                </div>
+                                <i class="fa-solid fa-arrow-right text-slate-500 group-hover:text-white transition"></i>
+                            </button>
+                            <button onclick="triggerFault('ce_open')" class="w-full text-left p-3 bg-slate-700 hover:bg-slate-600 rounded border border-slate-600 transition flex justify-between items-center group">
+                                <div>
+                                    <div class="font-bold text-white text-sm">Lỗi 2: Tụ CE khô / đứt</div>
+                                    <div class="text-[10px] text-slate-400 mt-1">Mất chức năng bypass AC.</div>
+                                </div>
+                                <i class="fa-solid fa-arrow-right text-slate-500 group-hover:text-white transition"></i>
+                            </button>
+                            <button onclick="triggerFault('rc_high')" class="w-full text-left p-3 bg-slate-700 hover:bg-slate-600 rounded border border-slate-600 transition flex justify-between items-center group">
+                                <div>
+                                    <div class="font-bold text-white text-sm">Lỗi 3: Tăng trị số RC (Lão hóa)</div>
+                                    <div class="text-[10px] text-slate-400 mt-1">Điểm Q dịch chuyển về vùng bão hòa.</div>
+                                </div>
+                                <i class="fa-solid fa-arrow-right text-slate-500 group-hover:text-white transition"></i>
+                            </button>
+                            <button onclick="triggerFault('reset')" class="w-full text-center p-3 bg-blue-600 hover:bg-blue-500 rounded font-bold transition mt-4 text-sm shadow">
+                                <i class="fa-solid fa-rotate-right mr-2"></i>Reset mạch về chuẩn
+                            </button>
+                        </div>
+                    </div>
+                    <div class="lg:w-1/2 bg-slate-800 rounded-xl border border-slate-700 p-6 shadow-lg flex flex-col">
+                        <h2 class="text-sm font-bold text-white mb-2">Bài tập thực hành:</h2>
+                        <ul class="text-sm space-y-3 text-slate-300">
+                            <li class="flex gap-2 items-start"><i class="fa-regular fa-square text-emerald-400 mt-1"></i> Bật AC (Tab 3), quan sát sự đảo pha giữa Vin và Vout.</li>
+                            <li class="flex gap-2 items-start"><i class="fa-regular fa-square text-emerald-400 mt-1"></i> Bật/tắt tụ CE (Tab 3) để thấy độ lợi Av thay đổi rõ rệt ra sao.</li>
+                            <li class="flex gap-2 items-start"><i class="fa-regular fa-square text-emerald-400 mt-1"></i> Tăng biên độ Vin lên mức tối đa. Quan sát hiện tượng "Clipping" (cắt xén) tín hiệu do Vout vượt quá khả năng cấp nguồn VCC.</li>
+                            <li class="flex gap-2 items-start"><i class="fa-regular fa-square text-emerald-400 mt-1"></i> Kích hoạt Lỗi 1 (Đứt R1). Quan sát VOM: VB = 0V, IC = 0mA. Mạch ngưng dẫn.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: Bài kiểm tra -->
+            <div id="tab-quiz" class="tab-content flex-col gap-4 min-h-full pb-8">
+                <div class="bg-slate-800 rounded-xl border border-slate-700 p-6 shadow-lg flex flex-col w-full max-w-3xl mx-auto flex-1">
+                    <h2 class="text-lg font-bold text-pink-400 mb-4 shrink-0"><i class="fa-solid fa-question-circle mr-2"></i>Kiểm tra kiến thức (Mạch EC)</h2>
+                    
+                    <div id="quiz-container" class="flex-1 flex flex-col min-h-0">
+                        <div class="flex justify-between items-center mb-4 shrink-0">
+                            <span class="bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded" id="quiz-progress">Câu 1/10</span>
+                            <span class="text-sm font-bold text-emerald-400" id="quiz-score">Điểm: 0</span>
+                        </div>
+                        
+                        <div class="flex-1 overflow-y-auto pr-2 pb-4">
+                            <p class="text-base mb-4 font-semibold" id="quiz-question">Đang tải...</p>
+                            <div class="space-y-2" id="quiz-options">
+                            </div>
+                        </div>
+
+                        <button id="btn-next-quiz" class="mt-4 shrink-0 w-full py-3 bg-slate-700 hover:bg-slate-600 rounded font-bold hidden transition text-sm">Tiếp tục <i class="fa-solid fa-arrow-right ml-2"></i></button>
+                    </div>
+
+                    <div id="quiz-result" class="flex-1 flex flex-col items-center justify-center hidden py-10">
+                        <i class="fa-solid fa-award text-6xl text-amber-400 mb-4"></i>
+                        <h3 class="text-xl font-bold mb-2">Hoàn Thành!</h3>
+                        <p class="text-sm mb-6 text-slate-300">Điểm của bạn: <span id="final-score" class="font-bold text-emerald-400 text-2xl"></span>/10</p>
+                        <button onclick="initQuiz()" class="px-6 py-2 bg-blue-600 hover:bg-blue-500 rounded font-bold transition text-sm"><i class="fa-solid fa-rotate-right mr-2"></i>Làm lại</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="custom-modal" class="fixed inset-0 bg-black/80 z-50 items-center justify-center hidden">
+                <div class="bg-slate-800 border-2 border-primary rounded-xl p-6 max-w-sm w-full shadow-2xl">
+                    <h3 id="modal-title" class="text-lg font-bold text-white mb-2">Thông báo</h3>
+                    <p id="modal-desc" class="text-sm text-slate-300 mb-6">Nội dung</p>
+                    <div class="text-right">
+                        <button onclick="closeModal()" class="px-4 py-2 bg-primary hover:bg-blue-500 text-white rounded font-bold text-sm">Đã hiểu</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tutorial-overlay" class="fixed inset-0 bg-black/60 z-40 hidden"></div>
+            <div id="tutorial-box" class="fixed z-50 bg-slate-800 border-2 border-primary p-4 rounded-lg shadow-2xl hidden max-w-sm transition-all duration-300 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+                <h4 class="font-bold text-primary mb-2"><i class="fa-solid fa-chalkboard-user mr-2"></i>Hướng dẫn học</h4>
+                <p id="tutorial-text" class="text-sm text-slate-200 mb-4 leading-relaxed">Nội dung</p>
+                <div class="flex justify-between items-center">
+                    <span class="text-xs text-slate-400" id="tutorial-step-text">Bước 1</span>
+                    <button onclick="nextTutorial()" class="px-3 py-1 bg-primary hover:bg-blue-500 text-white text-sm rounded font-bold">Tiếp tục</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- GLOBAL STATE ---
+        let isPowerOn = true;
+        let isAcOn = false;
+        
+        let VCC = 12;
+        let R1 = 47000;
+        let R2 = 10000;
+        let RC = 2200;
+        let RE = 1000;
+        let beta = 100;
+        let hasCE = true;
+        
+        let vin_mv = 20;
+        let freq_khz = 1;
+
+        let calc_VB = 0, calc_VE = 0, calc_VC = 0, calc_VCE = 0;
+        let calc_IB = 0, calc_IC = 0, calc_IE = 0;
+        let stateText = '';
+
+        let r_e_small = 0;
+        let Av = 0;
+
+        let animationId;
+        let time = 0;
+        let isClipping = false;
+
+        // --- MATH ENGINE ---
+        function calcCircuit() {
+            if (!isPowerOn) {
+                calc_VB = calc_VE = calc_VC = calc_VCE = calc_IB = calc_IC = calc_IE = Av = 0;
+                stateText = 'TẮT NGUỒN';
+                updateUI();
+                return;
+            }
+
+            let Rth = (R1 * R2) / (R1 + R2);
+            let Vth = VCC * (R2 / (R1 + R2));
+            let VBE_on = 0.7;
+
+            if (Vth < VBE_on) {
+                calc_IB = calc_IC = calc_IE = calc_VE = 0;
+                calc_VB = Vth;
+                calc_VC = VCC;
+                calc_VCE = VCC;
+                stateText = 'NGƯNG DẪN';
+                Av = 0;
+            } else {
+                calc_IB = (Vth - VBE_on) / (Rth + (beta + 1) * RE);
+                calc_IC = beta * calc_IB;
+                calc_IE = (beta + 1) * calc_IB;
+                
+                calc_VE = calc_IE * RE;
+                calc_VB = calc_VE + VBE_on;
+                calc_VC = VCC - calc_IC * RC;
+                calc_VCE = calc_VC - calc_VE;
+
+                if (calc_VCE <= 0.2) {
+                    calc_VCE = 0.2;
+                    calc_IC = (VCC - calc_VCE) / (RC + RE);
+                    calc_IE = calc_IC;
+                    calc_VE = calc_IE * RE;
+                    calc_VC = calc_VE + calc_VCE;
+                    stateText = 'BÃO HÒA';
+                    Av = 0;
+                } else {
+                    stateText = 'KHUẾCH ĐẠI';
+                    r_e_small = 26 / (calc_IE * 1000);
+                    if (hasCE) {
+                        Av = - (RC / r_e_small);
+                    } else {
+                        Av = - (RC / (RE + r_e_small));
+                    }
+                }
+            }
+            updateUI();
+        }
+
+        // --- UI Updates & Event Binding ---
+        function updateUI() {
+            document.getElementById('vom-vb').innerText = calc_VB.toFixed(2);
+            document.getElementById('vom-vc').innerText = calc_VC.toFixed(2);
+            document.getElementById('vom-ve').innerText = calc_VE.toFixed(2);
+            document.getElementById('vom-vce').innerText = Math.max(0, calc_VCE).toFixed(2);
+            document.getElementById('vom-ic').innerText = (calc_IC * 1000).toFixed(2);
+
+            document.getElementById('math-vth').innerText = (VCC * (R2 / (R1 + R2))).toFixed(2) + ' V';
+            document.getElementById('math-rth').innerText = ((R1 * R2) / (R1 + R2) / 1000).toFixed(2) + ' kΩ';
+            document.getElementById('math-ib').innerText = (calc_IB * 1000000).toFixed(1) + ' μA';
+            document.getElementById('math-ic').innerText = (calc_IC * 1000).toFixed(2) + ' mA';
+            document.getElementById('math-vce').innerText = calc_VCE.toFixed(2) + ' V';
+
+            document.getElementById('math-av').innerText = Math.round(Av) + ' x';
+
+            const sys = document.getElementById('sys-status');
+            sys.innerText = stateText;
+            if(stateText === 'KHUẾCH ĐẠI') sys.className = "text-xl font-bold mb-1 text-emerald-400";
+            else if(stateText === 'BÃO HÒA') sys.className = "text-xl font-bold mb-1 text-red-400";
+            else sys.className = "text-xl font-bold mb-1 text-slate-500";
+
+            const q1 = document.getElementById('svg-q1');
+            const flows = document.querySelectorAll('.wire-dc');
+            if (!isPowerOn || calc_IB <= 0) {
+                q1.className = "q-cut transition-all";
+                flows.forEach(f => f.classList.add('paused'));
+                document.querySelectorAll('.lcd-screen').forEach(el => el.classList.remove('active'));
+            } else {
+                if(stateText === 'BÃO HÒA') q1.className = "q-sat transition-all";
+                else q1.className = "q-active transition-all";
+                flows.forEach(f => f.classList.remove('paused'));
+                document.querySelectorAll('.lcd-screen').forEach(el => el.classList.add('active'));
+            }
+
+            if(hasCE) {
+                document.getElementById('svg-ce-group').classList.remove('opacity-30');
+                document.getElementById('svg-ce-cross').classList.add('hidden');
+            } else {
+                document.getElementById('svg-ce-group').classList.add('opacity-30');
+                document.getElementById('svg-ce-cross').classList.remove('hidden');
+            }
+        }
+
+        const binds = [
+            { id: 'vcc', var: 'VCC', unit: ' V', mult: 1 },
+            { id: 'r1', var: 'R1', unit: ' kΩ', mult: 1000 },
+            { id: 'r2', var: 'R2', unit: ' kΩ', mult: 1000 },
+            { id: 'rc', var: 'RC', unit: ' kΩ', mult: 1000 },
+            { id: 're', var: 'RE', unit: ' kΩ', mult: 1000 },
+            { id: 'beta', var: 'beta', unit: '', mult: 1 }
+        ];
+
+        binds.forEach(b => {
+            document.getElementById(`sl-${b.id}`).addEventListener('input', (e) => {
+                window[b.var] = parseFloat(e.target.value) * b.mult;
+                document.getElementById(`lbl-${b.id}`).innerText = e.target.value + b.unit;
+                calcCircuit();
+            });
+        });
+
+        document.getElementById('sl-vin').addEventListener('input', (e) => { vin_mv = parseFloat(e.target.value); document.getElementById('lbl-vin').innerText = vin_mv; });
+        document.getElementById('sl-freq').addEventListener('input', (e) => { freq_khz = parseFloat(e.target.value); document.getElementById('lbl-freq').innerText = freq_khz; });
+        document.getElementById('chk-ce').addEventListener('change', (e) => { hasCE = e.target.checked; calcCircuit(); });
+
+        document.getElementById('main-power').addEventListener('change', (e) => {
+            isPowerOn = e.target.checked;
+            calcCircuit();
+        });
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('active', 'border-blue-500', 'bg-slate-700/50');
+                    b.classList.add('border-transparent');
+                });
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                
+                btn.classList.add('active', 'border-blue-500', 'bg-slate-700/50');
+                btn.classList.remove('border-transparent');
+                document.getElementById(btn.getAttribute('data-target')).classList.add('active');
+            });
+        });
+
+        window.showInfo = function(pin) {
+            let title = "", desc = "";
+            if (pin === 'B') { title = "Cực Base (B) - Ngõ vào"; desc = "Nhận tín hiệu xoay chiều từ nguồn phát qua tụ C1. Tín hiệu này làm thay đổi dòng IB, từ đó điều khiển dòng IC lớn hơn rất nhiều."; }
+            else if (pin === 'C') { title = "Cực Collector (C) - Ngõ ra"; desc = "Lấy tín hiệu ngõ ra qua tụ C2. Khi IC thay đổi, sụt áp trên RC thay đổi làm điện áp VC biến thiên ngược pha với tín hiệu vào."; }
+            else if (pin === 'E') { title = "Cực Emitter (E) - Cực chung"; desc = "Đóng vai trò cực chung cho cả tín hiệu vào và ra (Nối mass tín hiệu xoay chiều qua tụ CE). Điện trở RE giúp ổn định nhiệt độ DC."; }
+            showModal(title, desc);
+        }
+
+        // --- Oscilloscope Drawing Engine ---
+        const oscCanvas = document.getElementById('osc-canvas');
+        const oscCtx = oscCanvas.getContext('2d');
+
+        function resizeCanvas() {
+            if(oscCanvas.offsetParent) {
+                const rect = oscCanvas.parentElement.getBoundingClientRect();
+                oscCanvas.width = rect.width;
+                oscCanvas.height = rect.height;
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        document.getElementById('btn-play-ac').addEventListener('click', (e) => {
+            isAcOn = !isAcOn;
+            e.target.innerHTML = isAcOn ? '<i class="fa-solid fa-stop mr-1"></i>Tắt AC' : '<i class="fa-solid fa-play mr-1"></i>Bật AC';
+            e.target.className = isAcOn ? "px-3 py-1 bg-red-600 hover:bg-red-500 rounded text-xs font-bold text-white transition" : "px-3 py-1 bg-emerald-600 hover:bg-emerald-500 rounded text-xs font-bold text-white transition";
+            
+            document.querySelectorAll('.wire-ac').forEach(w => {
+                if(isAcOn) w.classList.remove('hidden'); else w.classList.add('hidden');
+            });
+
+            if(isAcOn) {
+                resizeCanvas();
+                if(!animationId) drawOscilloscope();
+            } else {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+                oscCtx.clearRect(0,0, oscCanvas.width, oscCanvas.height);
+                document.getElementById('osc-alert').classList.add('hidden');
+            }
+        });
+
+        function drawOscilloscope() {
+            if (!isAcOn || !oscCanvas.offsetParent) {
+                animationId = requestAnimationFrame(drawOscilloscope);
+                return;
+            }
+
+            const w = oscCanvas.width;
+            const h = oscCanvas.height;
+            oscCtx.clearRect(0, 0, w, h);
+
+            oscCtx.strokeStyle = 'rgba(16, 185, 129, 0.2)';
+            oscCtx.lineWidth = 1;
+            oscCtx.beginPath();
+            for(let i=0; i<w; i+=40) { oscCtx.moveTo(i, 0); oscCtx.lineTo(i, h); }
+            for(let j=0; j<h; j+=40) { oscCtx.moveTo(0, j); oscCtx.lineTo(w, j); }
+            oscCtx.stroke();
+            
+            const centerY = h / 2;
+            oscCtx.strokeStyle = 'rgba(16, 185, 129, 0.6)';
+            oscCtx.beginPath(); oscCtx.moveTo(0, centerY); oscCtx.lineTo(w, centerY); oscCtx.stroke();
+
+            if (isPowerOn && stateText === 'KHUẾCH ĐẠI') {
+                isClipping = false;
+                
+                oscCtx.beginPath();
+                oscCtx.strokeStyle = 'var(--ch1-color)';
+                oscCtx.lineWidth = 2;
+                let scaleY_in = 0.5;
+                for(let x=0; x<w; x++) {
+                    let y = Math.sin((x + time) * 0.05 * freq_khz) * vin_mv * scaleY_in;
+                    if(x===0) oscCtx.moveTo(x, centerY - y);
+                    else oscCtx.lineTo(x, centerY - y);
+                }
+                oscCtx.stroke();
+
+                oscCtx.beginPath();
+                oscCtx.strokeStyle = 'var(--ch2-color)';
+                oscCtx.lineWidth = 2;
+                
+                let max_swing_up = VCC - calc_VC;
+                let max_swing_down = calc_VC - (calc_VE + 0.2); 
+
+                let scaleY_out = 20;
+
+                for(let x=0; x<w; x++) {
+                    let v_out_ac = Math.sin((x + time) * 0.05 * freq_khz) * (vin_mv/1000) * Av;
+                    
+                    if (v_out_ac > max_swing_up) { v_out_ac = max_swing_up; isClipping = true; }
+                    if (v_out_ac < -max_swing_down) { v_out_ac = -max_swing_down; isClipping = true; }
+
+                    let y = v_out_ac * scaleY_out;
+                    if(x===0) oscCtx.moveTo(x, centerY - y);
+                    else oscCtx.lineTo(x, centerY - y);
+                }
+                oscCtx.stroke();
+
+                if(isClipping) document.getElementById('osc-alert').classList.remove('hidden');
+                else document.getElementById('osc-alert').classList.add('hidden');
+            }
+
+            time += 2;
+            animationId = requestAnimationFrame(drawOscilloscope);
+        }
+
+        // --- Faults & Quiz Logic ---
+        window.triggerFault = function(type) {
+            if (type === 'r1_open') {
+                document.getElementById('sl-r1').value = 200;
+                R1 = 20000000;
+                calcCircuit();
+                showModal("Giả lập lỗi", "Đã ngắt điện trở R1. Transistor không được phân cực Base, dẫn đến ngưng dẫn. Tín hiệu bị chặn hoàn toàn.");
+            } else if (type === 'ce_open') {
+                document.getElementById('chk-ce').checked = false;
+                hasCE = false;
+                calcCircuit();
+                showModal("Giả lập lỗi", "Tụ CE bị khô/đứt. Dòng AC bị cản trở bởi điện trở RE làm suy giảm nghiêm trọng hệ số khuếch đại (Av).");
+            } else if (type === 'rc_high') {
+                document.getElementById('sl-rc').value = 8;
+                RC = 8000;
+                calcCircuit();
+                showModal("Giả lập lỗi", "Điện trở RC tăng cao. Áp rơi trên RC quá lớn đẩy VC xuống thấp gần bằng VE. Transistor rơi vào vùng bão hòa, tín hiệu ra bị cắt xén (clipping).");
+            } else if (type === 'reset') {
+                document.getElementById('sl-vcc').value = 12; VCC = 12;
+                document.getElementById('sl-r1').value = 47; R1 = 47000;
+                document.getElementById('sl-r2').value = 10; R2 = 10000;
+                document.getElementById('sl-rc').value = 2.2; RC = 2200;
+                document.getElementById('sl-re').value = 1.0; RE = 1000;
+                document.getElementById('chk-ce').checked = true; hasCE = true;
+                
+                document.getElementById('lbl-vcc').innerText = "12 V";
+                document.getElementById('lbl-r1').innerText = "47 kΩ";
+                document.getElementById('lbl-r2').innerText = "10 kΩ";
+                document.getElementById('lbl-rc').innerText = "2.2 kΩ";
+                document.getElementById('lbl-re').innerText = "1.0 kΩ";
+
+                calcCircuit();
+            }
+        }
+
+        const quizData = [
+            { q: "Trong mạch Emitter chung (EC), tín hiệu xoay chiều đi vào cực nào?", opts: ["A. Cực C (Collector)", "B. Cực B (Base)", "C. Cực E (Emitter)"], ans: 1 },
+            { q: "Tín hiệu ngõ ra (Vout) trong mạch EC lấy tại cực nào?", opts: ["A. Cực E", "B. Cực B", "C. Cực C"], ans: 2 },
+            { q: "Đặc điểm về pha của tín hiệu ra so với tín hiệu vào trong mạch EC là gì?", opts: ["A. Cùng pha", "B. Đảo pha 180 độ", "C. Lệch pha 90 độ"], ans: 1 },
+            { q: "Tụ điện CE mắc song song với điện trở RE có tác dụng chính là gì?", opts: ["A. Tăng hệ số khuếch đại xoay chiều", "B. Ổn định nhiệt độ DC", "C. Lọc nhiễu nguồn"], ans: 0 },
+            { q: "Nếu tháo bỏ tụ CE, hệ số khuếch đại điện áp (Av) sẽ thay đổi như thế nào?", opts: ["A. Tăng lên", "B. Giữ nguyên", "C. Giảm xuống rất nhiều"], ans: 2 },
+            { q: "Điện trở RE trong mạch có nhiệm vụ gì?", opts: ["A. Hồi tiếp âm dòng điện DC để ổn định nhiệt", "B. Tăng hệ số khuếch đại", "C. Cản trở dòng AC"], ans: 0 },
+            { q: "Công dụng của tụ nối tầng C1 và C2 là gì?", opts: ["A. Khóa tín hiệu xoay chiều", "B. Ngăn dòng một chiều DC, chỉ cho tín hiệu xoay chiều AC đi qua", "C. Ổn định điện áp nguồn"], ans: 1 },
+            { q: "Để transistor làm việc ở chế độ khuếch đại (Class A), tiếp giáp B-E phải phân cực:", opts: ["A. Phân cực thuận", "B. Phân cực nghịch", "C. Không phân cực"], ans: 0 },
+            { q: "Điện trở RC đóng vai trò gì trong mạch?", opts: ["A. Tạo sụt áp để lấy tín hiệu ra Vout", "B. Bảo vệ transistor", "C. Ngăn dòng một chiều"], ans: 0 },
+            { q: "Hiện tượng tín hiệu ra bị cắt xén (clipping) phẳng phần đỉnh xảy ra khi nào?", opts: ["A. Transistor hoạt động ở giữa đường tải tĩnh", "B. Biên độ tín hiệu vào quá lớn đẩy transistor vào bão hòa/ngưng dẫn", "C. Tần số tín hiệu vào quá cao"], ans: 1 }
+        ];
+
+        let currentQ = 0;
+        let score = 0;
+
+        window.initQuiz = function() {
+            currentQ = 0;
+            score = 0;
+            document.getElementById('quiz-result').classList.add('hidden');
+            document.getElementById('quiz-container').classList.remove('hidden');
+            document.getElementById('quiz-score').innerText = `Điểm: 0`;
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const q = quizData[currentQ];
+            document.getElementById('quiz-progress').innerText = `Câu ${currentQ + 1}/10`;
+            document.getElementById('quiz-question').innerText = q.q;
+            
+            const optsContainer = document.getElementById('quiz-options');
+            optsContainer.innerHTML = '';
+            
+            q.opts.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-3 rounded bg-slate-700 hover:bg-slate-600 border border-slate-600 transition text-sm text-slate-200";
+                btn.innerText = opt;
+                btn.onclick = () => selectAnswer(index, btn);
+                optsContainer.appendChild(btn);
+            });
+            
+            document.getElementById('btn-next-quiz').classList.add('hidden');
+        }
+
+        function selectAnswer(index, btn) {
+            const btns = document.getElementById('quiz-options').querySelectorAll('button');
+            btns.forEach(b => b.disabled = true);
+            
+            const correct = quizData[currentQ].ans;
+            if (index === correct) {
+                btn.classList.replace('bg-slate-700', 'bg-emerald-600');
+                btn.classList.replace('hover:bg-slate-600', 'bg-emerald-600');
+                score++;
+                document.getElementById('quiz-score').innerText = `Điểm: ${score}`;
+            } else {
+                btn.classList.replace('bg-slate-700', 'bg-red-600');
+                btn.classList.replace('hover:bg-slate-600', 'bg-red-600');
+                btns[correct].classList.replace('bg-slate-700', 'bg-emerald-600');
+            }
+            
+            document.getElementById('btn-next-quiz').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-next-quiz').addEventListener('click', () => {
+            currentQ++;
+            if (currentQ < quizData.length) {
+                loadQuestion();
+            } else {
+                document.getElementById('quiz-container').classList.add('hidden');
+                document.getElementById('quiz-result').classList.remove('hidden');
+                document.getElementById('final-score').innerText = score;
+            }
+        });
+
+
+        // --- Tutorial & AI TTS Integration ---
+        const tutorialSteps = [
+            { text: "Chào mừng bạn đến với mô phỏng mạch Khuếch đại Emitter chung (EC). Cực E được dùng chung cho cả ngõ vào và ngõ ra." },
+            { text: "Tại Tab 1, bạn có thể click vào các chân của Transistor trên sơ đồ để xem chú thích chức năng của chúng." },
+            { text: "Mạch chia làm hai chế độ: Phân cực DC để cấp nguồn tạo điểm làm việc tĩnh, và Chế độ AC để khuếch đại tín hiệu." },
+            { text: "Tại Tab 3, hãy Bật AC và quan sát màn hình dao động đồ. Tín hiệu ngõ ra màu xanh sẽ lớn hơn và ĐẢO PHA 180 độ so với tín hiệu vào." },
+            { text: "Tụ CE đóng vai trò cực kỳ quan trọng. Hãy thử tắt tụ CE và quan sát độ lợi (Av) sụt giảm ra sao." },
+            { text: "Tại Tab 4, bạn có thể tự mình tạo ra các lỗi phần cứng như đứt điện trở, khô tụ để xem mạch phản ứng thế nào." }
+        ];
+        let tStep = 0;
+
+        document.getElementById('btn-tutorial').addEventListener('click', () => {
+            tStep = 0;
+            document.getElementById('tutorial-overlay').classList.remove('hidden');
+            document.getElementById('tutorial-box').classList.remove('hidden');
+            showTut();
+        });
+
+        window.nextTutorial = function() {
+            tStep++;
+            if(tStep >= tutorialSteps.length) {
+                document.getElementById('tutorial-overlay').classList.add('hidden');
+                document.getElementById('tutorial-box').classList.add('hidden');
+            } else {
+                showTut();
+            }
+        }
+        function showTut() {
+            document.getElementById('tutorial-text').innerText = tutorialSteps[tStep].text;
+            document.getElementById('tutorial-step-text').innerText = `Bước ${tStep + 1}/${tutorialSteps.length}`;
+        }
+
+        window.closeModal = function() {
+            document.getElementById('custom-modal').classList.add('hidden');
+            document.getElementById('custom-modal').classList.remove('flex');
+        }
+        window.showModal = function(title, desc) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-desc').innerText = desc;
+            document.getElementById('custom-modal').classList.remove('hidden');
+            document.getElementById('custom-modal').classList.add('flex');
+        }
+
+        // AI TTS implementation
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcm16, sampleRate) {
+            const dataSize = pcm16.length * 2;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true); 
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            let offset = 44;
+            for (let i = 0; i < pcm16.length; i++, offset += 2) view.setInt16(offset, pcm16[i], true);
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        document.getElementById('btn-tts').addEventListener('click', async function() {
+            const btn = document.getElementById('btn-tts');
+            const icon = document.getElementById('tts-icon');
+            const txt = document.getElementById('tts-text');
+
+            if(btn.dataset.loading === "true") return;
+            btn.dataset.loading = "true";
+            btn.classList.add('opacity-70', 'cursor-not-allowed');
+            icon.className = "fa-solid fa-spinner fa-spin";
+            txt.innerText = "Đang tổng hợp...";
+
+            const instruction = "Chào bạn. Đây là bài mô phỏng mạch khuếch đại Emitter chung. Bài mô phỏng giúp học sinh trực quan hóa cách mạch điện hoạt động với 4 phần chính. Phần một, sơ đồ nguyên lý cho thấy vai trò của các linh kiện như cầu phân áp R1, R2 và tụ liên lạc. Phần hai là tính toán phân cực DC nhằm xác định điểm làm việc tĩnh Q. Phần ba sử dụng dao động ký xoay chiều, quan sát rõ hiện tượng tín hiệu ngõ ra đảo pha 180 độ so với ngõ vào và vai trò đặc biệt của tụ CE. Cuối cùng là phần giả lập các lỗi thường gặp như đứt điện trở hay khô tụ để rèn luyện kỹ năng khắc phục sự cố. Chúc các bạn thực hành hiệu quả.";
+
+            const payload = {
+                contents: [{ parts: [{ text: "Hãy đọc diễn cảm bằng tiếng Việt đoạn sau: " + instruction }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } } }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+
+            const apiKey = "AQ.Ab8RN6L49PZn_3HTOTUtkqkjaxLPTa3VMpTC7N7tK55DjZcwCA"; // Thay thế bằng API KEY thật của bạn
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error("API Lỗi");
+                
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData) {
+                    const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1], 10) : 24000;
+                    const pcm16 = new Int16Array(base64ToArrayBuffer(audioData));
+                    const audio = new Audio(URL.createObjectURL(pcmToWav(pcm16, sampleRate)));
+                    
+                    audio.play();
+                    txt.innerText = "Đang phát âm thanh...";
+                    icon.className = "fa-solid fa-volume-up fa-fade";
+                    
+                    audio.onended = () => resetTTSBtn(btn, icon, txt);
+                } else {
+                    throw new Error("Không có dữ liệu");
+                }
+            } catch (err) {
+                showModal("Lỗi AI", "Không thể tạo giọng đọc lúc này. Vui lòng thay YOUR_GEMINI_API_KEY_HERE bằng API Key thật của bạn.");
+                resetTTSBtn(btn, icon, txt);
+            }
+        });
+
+        function resetTTSBtn(btn, icon, txt) {
+            btn.dataset.loading = "false";
+            btn.classList.remove('opacity-70', 'cursor-not-allowed');
+            icon.className = "fa-solid fa-headset";
+            txt.innerText = "Nghe Hướng Dẫn (AI)";
+        }
+
+        // Init
+        calcCircuit();
+        initQuiz();
+
+    </script>
+</body>
+</html>
